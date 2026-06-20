@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VibeCast - 날씨와 기분 맞춤 AI 플레이리스트</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top right, #1e1b4b, #0f172a, #020617);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.8);
+        }
+        /* Glassmorphism utility */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-card-active {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+        }
+        /* Shimmer animation for loading states */
+        .shimmer {
+            background: linear-gradient(90deg, rgba(30,41,59,0.5) 25%, rgba(51,65,85,0.7) 50%, rgba(30,41,59,0.5) 75%);
+            background-size: 200% 100%;
+            animation: loading-shimmer 1.5s infinite;
+        }
+        @keyframes loading-shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        /* Soundwave animation helper */
+        @keyframes soundwave {
+            0%, 100% { height: 4px; }
+            50% { height: 28px; }
+        }
+        .wave-bar {
+            width: 3px;
+            background-color: #818cf8;
+            animation: soundwave 1s ease-in-out infinite;
+        }
+        .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+        .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    </style>
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center">
+
+    <div class="w-full max-w-6xl flex flex-col gap-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center pb-4 border-b border-slate-800 gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i class="fa-solid fa-compact-disc text-2xl text-white animate-spin" style="animation-duration: 8s;"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black tracking-tight bg-gradient-to-r from-white via-indigo-200 to-indigo-400 bg-clip-text text-transparent">VIBECAST</h1>
+                    <p class="text-xs text-slate-400 font-medium tracking-wide">날씨와 기분을 읽는 AI 퍼스널 뮤직 라인업</p>
+                </div>
+            </div>
+            
+            <!-- Quick Weather Sync Indicator (Mock Location/Real Weather Info) -->
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/60 border border-slate-800 text-xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-slate-300 font-medium">서울, 대한민국</span>
+                <span class="text-slate-500">|</span>
+                <span id="header-weather-info" class="text-indigo-400"><i class="fa-solid fa-cloud-sun mr-1"></i>맑음 24°C</span>
+            </div>
+        </header>
+
+        <!-- Main Layout Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Side: Control Panel (Inputs) -->
+            <section class="lg:col-span-5 flex flex-col gap-6">
+                <!-- Weather Selector -->
+                <div class="glass-card rounded-3xl p-5 md:p-6 flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-bold flex items-center gap-2">
+                            <span class="text-indigo-400">01.</span> 오늘의 날씨는 어떤가요?
+                        </h2>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2" id="weather-selectors">
+                        <button onclick="setWeather('sunny')" id="btn-weather-sunny" class="weather-btn flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-300 hover:bg-slate-800/50 group text-slate-400">
+                            <span class="text-2xl group-hover:scale-110 transition-transform duration-300">☀️</span>
+                            <span class="text-xs font-semibold">맑음</span>
+                        </button>
+                        <button onclick="setWeather('cloudy')" id="btn-weather-cloudy" class="weather-btn flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-300 hover:bg-slate-800/50 group text-slate-400">
+                            <span class="text-2xl group-hover:scale-110 transition-transform duration-300">☁️</span>
+                            <span class="text-xs font-semibold">흐림</span>
+                        </button>
+                        <button onclick="setWeather('rainy')" id="btn-weather-rainy" class="weather-btn flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-300 hover:bg-slate-800/50 group text-slate-400">
+                            <span class="text-2xl group-hover:scale-110 transition-transform duration-300">🌧️</span>
+                            <span class="text-xs font-semibold">비 옴</span>
+                        </button>
+                        <button onclick="setWeather('windy')" id="btn-weather-windy" class="weather-btn flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-300 hover:bg-slate-800/50 group text-slate-400">
+                            <span class="text-2xl group-hover:scale-110 transition-transform duration-300">🍃</span>
+                            <span class="text-xs font-semibold">바람</span>
+                        </button>
+                        <button onclick="setWeather('snowy')" id="btn-weather-snowy" class="weather-btn flex flex-col items-center gap-2 p-3 rounded-2xl transition-all duration-300 hover:bg-slate-800/50 group text-slate-400">
+                            <span class="text-2xl group-hover:scale-110 transition-transform duration-300">❄️</span>
+                            <span class="text-xs font-semibold">눈 옴</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mood Selector -->
+                <div class="glass-card rounded-3xl p-5 md:p-6 flex flex-col gap-4">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <span class="text-indigo-400">02.</span> 지금 기분은 어떠신가요?
+                    </h2>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="mood-selectors">
+                        <button onclick="setMood('happy')" id="btn-mood-happy" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>😊</span> 기쁨/신남
+                        </button>
+                        <button onclick="setMood('chill')" id="btn-mood-chill" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>☕</span> 차분/휴식
+                        </button>
+                        <button onclick="setMood('melancholy')" id="btn-mood-melancholy" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>🍂</span> 감상적/우울
+                        </button>
+                        <button onclick="setMood('energetic')" id="btn-mood-energetic" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>⚡</span> 에너지 충전
+                        </button>
+                        <button onclick="setMood('cozy')" id="btn-mood-cozy" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>🛋️</span> 아늑함
+                        </button>
+                        <button onclick="setMood('stressed')" id="btn-mood-stressed" class="mood-btn flex items-center gap-2.5 p-3 rounded-xl border border-slate-800/60 bg-slate-900/20 text-slate-400 hover:bg-slate-800/40 transition-all text-sm font-medium">
+                            <span>🤯</span> 스트레스/화남
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Genre Weighting -->
+                <div class="glass-card rounded-3xl p-5 md:p-6 flex flex-col gap-4">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <span class="text-indigo-400">03.</span> 선호하는 음악 장르비중
+                    </h2>
+                    <div class="flex flex-col gap-3">
+                        <div class="flex justify-between items-center text-xs font-semibold text-slate-400">
+                            <span>장르 분포</span>
+                            <span id="genre-distribution-label">균등 비율 (각 1/3)</span>
+                        </div>
+                        
+                        <div class="flex gap-2">
+                            <span class="flex-1 px-3 py-2 text-center rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 font-bold text-xs flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-globe text-[10px]"></i> Pop
+                            </span>
+                            <span class="flex-1 px-3 py-2 text-center rounded-xl bg-pink-500/10 border border-pink-500/30 text-pink-300 font-bold text-xs flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-sakura text-[10px]"></i> J-Pop
+                            </span>
+                            <span class="flex-1 px-3 py-2 text-center rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-music text-[10px]"></i> K-Pop
+                            </span>
+                        </div>
+
+                        <!-- Spark Curate Button -->
+                        <button onclick="curatePlaylist()" id="curate-button" class="w-full mt-2 py-4 px-6 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-bold rounded-2xl shadow-lg shadow-indigo-500/20 transition-all duration-300 flex items-center justify-center gap-3 active:scale-95 group">
+                            <i class="fa-solid fa-wand-magic-sparkles text-lg group-hover:rotate-12 transition-transform"></i>
+                            <span class="text-base">AI 뮤직 라인업 생성하기</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Dashboard (Interactive Player & Curated Playlist) -->
+            <main class="lg:col-span-7 flex flex-col gap-6">
+                <!-- AI Cover and Highlighted Player -->
+                <div class="glass-card rounded-3xl p-5 md:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 relative overflow-hidden">
+                    <!-- Background aesthetic flare -->
+                    <div class="absolute -right-20 -top-20 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    
+                    <!-- Cover Art (Left) -->
+                    <div class="md:col-span-5 flex flex-col items-center gap-3">
+                        <div class="relative w-44 h-44 rounded-2xl overflow-hidden shadow-2xl shadow-black/60 group">
+                            <!-- Fallback/Default Art -->
+                            <img id="current-album-art" src="https://placehold.co/400x400/1e1b4b/ffffff?text=VibeCast+Vibe" alt="Album Cover" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                            <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <span class="text-xs bg-slate-900/80 px-2.5 py-1 rounded-full border border-slate-700 font-medium">AI Generated Cover</span>
+                            </div>
+                            
+                            <!-- Visualizer Overlay when active -->
+                            <div id="playing-visualizer-overlay" class="absolute bottom-3 right-3 flex items-end gap-1 px-2.5 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 hidden">
+                                <div class="wave-bar"></div>
+                                <div class="wave-bar"></div>
+                                <div class="wave-bar"></div>
+                            </div>
+                        </div>
+                        <p id="cover-caption" class="text-[10px] text-slate-500 text-center font-medium max-w-[180px]">오늘 날씨와 무드를 학습해 매칭된 음악 아트워크</p>
+                    </div>
+
+                    <!-- Mini Player Controls (Right) -->
+                    <div class="md:col-span-7 flex flex-col justify-between py-1 gap-4">
+                        <div class="flex flex-col gap-1.5">
+                            <span id="player-genre-badge" class="self-start px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/20">K-POP</span>
+                            <h3 id="player-track-title" class="text-xl font-extrabold tracking-tight truncate">선택된 노래 없음</h3>
+                            <p id="player-track-artist" class="text-sm text-slate-400 font-medium truncate">플레이리스트에서 곡을 선택하세요</p>
+                            <p id="player-track-desc" class="text-xs text-slate-500 mt-2 leading-relaxed italic line-clamp-2">"이 노래는 비 오는 날의 따뜻한 감성과 아늑함을 전해 줍니다."</p>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="flex flex-col gap-1.5 mt-2">
+                            <div class="relative w-full h-1 bg-slate-800 rounded-full overflow-hidden cursor-pointer" onclick="seekTrack(event)">
+                                <div id="player-progress" class="absolute top-0 left-0 h-full w-0 bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-semibold text-slate-500">
+                                <span id="player-time-current">0:00</span>
+                                <span id="player-time-total">3:15</span>
+                            </div>
+                        </div>
+
+                        <!-- Actions and Play Controls -->
+                        <div class="flex items-center justify-between gap-4 mt-1">
+                            <div class="flex items-center gap-4">
+                                <button onclick="prevTrack()" class="text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-backward-step text-lg"></i></button>
+                                <button onclick="togglePlay()" id="player-play-btn" class="w-11 h-11 rounded-full bg-white text-slate-900 flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md shadow-white/10">
+                                    <i id="play-btn-icon" class="fa-solid fa-play text-lg ml-0.5"></i>
+                                </button>
+                                <button onclick="nextTrack()" class="text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-forward-step text-lg"></i></button>
+                            </div>
+
+                            <div class="flex items-center gap-3">
+                                <!-- Sound/Mute Toggle -->
+                                <button onclick="toggleMute()" id="mute-btn" class="text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-volume-high text-sm"></i></button>
+                                <!-- Interactive Audio Wave Visualizer canvas -->
+                                <canvas id="visualizer-canvas" class="w-24 h-8 bg-slate-950/40 rounded-lg border border-slate-800/40"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Curated Track List Section -->
+                <div class="glass-card rounded-3xl p-5 md:p-6 flex flex-col gap-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="font-extrabold text-lg text-white flex items-center gap-2">
+                                <i class="fa-solid fa-list-ul text-indigo-400 text-sm"></i> 추천 뮤직 라인업
+                            </h3>
+                            <p id="playlist-subtitle" class="text-xs text-slate-400 mt-0.5">선호도 기반 추천 큐레이션</p>
+                        </div>
+                        <div class="flex gap-1.5 text-[10px]">
+                            <span class="px-2 py-1 rounded bg-slate-800/80 font-bold border border-slate-700">Pop <span class="text-indigo-400" id="stat-pop">2</span></span>
+                            <span class="px-2 py-1 rounded bg-slate-800/80 font-bold border border-slate-700">J-Pop <span class="text-pink-400" id="stat-jpop">2</span></span>
+                            <span class="px-2 py-1 rounded bg-slate-800/80 font-bold border border-slate-700">K-Pop <span class="text-purple-400" id="stat-kpop">2</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Tracks container -->
+                    <div class="flex flex-col gap-2" id="tracks-container">
+                        <!-- Filled dynamically by JavaScript -->
+                    </div>
+
+                    <!-- AI Assistant Speech Bubble -->
+                    <div class="mt-4 p-4 rounded-2xl bg-indigo-950/20 border border-indigo-500/20 flex gap-3 items-start">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-400 to-purple-400 flex items-center justify-center text-xs flex-shrink-0">
+                            <i class="fa-solid fa-brain text-slate-900"></i>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs font-bold text-indigo-300">VibeCast AI 어시스턴트 코멘터리</span>
+                            <p id="ai-commentary" class="text-xs text-slate-300 leading-relaxed font-light">
+                                "원하는 날씨와 기분을 고르고 상단의 매직 버튼을 클릭해 주세요! 실시간으로 날씨의 기압과 무드 카운터를 계산해 감성 가득한 AI 라인업을 구성해 드릴게요."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Footer section -->
+        <footer class="mt-6 py-4 border-t border-slate-800 text-center text-xs text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4">
+            <p>© 2026 VibeCast. Crafted with Gemini 3.1 & Imagen 4.0.</p>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-indigo-400 transition-colors">이용약관</a>
+                <a href="#" class="hover:text-indigo-400 transition-colors">개인정보처리방침</a>
+                <a href="#" class="hover:text-indigo-400 transition-colors">음악 피드백</a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Real Local Music Database for Instant Matching (offline fallback)
+        const musicDatabase = {
+            sunny: {
+                happy: [
+                    { title: "Cruel Summer", artist: "Taylor Swift", genre: "Pop", url: "", desc: "맑게 갠 햇살과 찬란한 여름 공기를 가장 트렌디하게 만끽할 수 있는 완벽한 신스팝 트랙.", vibe: "Energetic", tone: 90 },
+                    { title: "Idol (アイドル)", artist: "YOASOBI", genre: "J-Pop", url: "", desc: "터질 것 같은 쾌감과 폭발적인 에너지를 자랑하는 글로벌 메가 히트 제이팝 대표곡.", vibe: "Bright", tone: 95 },
+                    { title: "Bubble Gum", artist: "NewJeans", genre: "K-Pop", url: "", desc: "청량하고 투명한 아침 공기 속에서 시원하게 퍼지는 뉴진스 특유의 이지리스닝 신곡.", vibe: "Fresh", tone: 85 },
+                    { title: "Can't Stop the Feeling!", artist: "Justin Timberlake", genre: "Pop", url: "", desc: "듣는 순간 발걸음이 가벼워지고 온몸에 흥겨운 그루브가 넘치는 행복 촉진 팝.", vibe: "Happy", tone: 92 },
+                    { title: "Cherry", artist: "YUI", genre: "J-Pop", url: "", desc: "달콤하고 풋풋한 사랑 고백의 가사와 어쿠스틱 사운드가 화창한 아침 햇빛과 어울리는 곡.", vibe: "Sweet", tone: 80 },
+                    { title: "Dynamite", artist: "BTS", genre: "K-Pop", url: "", desc: "전 세계를 뒤흔든 활기찬 디스코 팝의 에너지로 오늘 하루의 텐션을 최고치로 끌어올립니다.", vibe: "Energetic", tone: 96 }
+                ],
+                chill: [
+                    { title: "Sunday Morning", artist: "Maroon 5", genre: "Pop", url: "", desc: "주말 아침 햇볕이 내리쬐는 침대에서 뒹굴거리는 아늑한 여유를 담아낸 모던 명곡.", vibe: "Chill", tone: 70 },
+                    { title: "Lemon", artist: "Kenshi Yonezu", genre: "J-Pop", url: "", desc: "애틋하면서도 세련된 가창과 멜로디가 차분한 일상과 따뜻한 햇살 아래 위로를 안깁니다.", vibe: "Calm", tone: 65 },
+                    { title: "Ditto", artist: "NewJeans", genre: "K-Pop", url: "", desc: "추억에 젖게 하는 신비로운 허밍과 따뜻하게 감싸 안는 비트가 평화로운 햇살에 어울리는 명곡.", vibe: "Nostalgic", tone: 68 }
+                ],
+                melancholy: [
+                    { title: "Drivers License", artist: "Olivia Rodrigo", genre: "Pop", url: "", desc: "햇살은 밝지만 쓸쓸함이 남는 오후, 애절함이 극대화되는 시원한 파워 발라드.", vibe: "Sad", tone: 40 },
+                    { title: "Dry Flower", artist: "Yuuri", genre: "J-Pop", url: "", desc: "화창한 날 역설적으로 더 아프게 와 닿는 이별의 슬픈 여운과 호소력 짙은 보컬 트랙.", vibe: "Heartbroken", tone: 45 },
+                    { title: "I (feat. Verbal Jint)", artist: "Taeyeon", genre: "K-Pop", url: "", desc: "드넓은 하늘 아래서 혼자가 된 외로움과 한편으로 피어오르는 찬란함을 노래하는 명곡.", vibe: "Reflective", tone: 55 }
+                ]
+            },
+            rainy: {
+                melancholy: [
+                    { title: "Cardigan", artist: "Taylor Swift", genre: "Pop", url: "", desc: "빗소리와 완벽한 조화를 이루는 아늑하고 서정적인 빈티지 감성의 정수.", vibe: "Gloomy", tone: 35 },
+                    { title: "Nandemonaiya (なんでもないや)", artist: "RADWIMPS", genre: "J-Pop", url: "", desc: "비 내리는 도시의 감성과 먼 그리움을 자극하는 영화 '너의 이름은.'의 불후의 OST.", vibe: "Poetic", tone: 42 },
+                    { title: "Rain", artist: "Taeyeon", genre: "K-Pop", url: "", desc: "창가에 부딪치는 빗소리 같은 재지(Jazzy)한 선율에 따뜻한 목소리가 얹어진 극강의 비 노래.", vibe: "Melancholic", tone: 38 },
+                    { title: "Someone Like You", artist: "Adele", genre: "Pop", url: "", desc: "웅장한 피아노 반주 위에 고백하듯 쏟아지는 아델의 목소리가 빗길 속 감성을 깊게 물들입니다.", vibe: "Deeply Sad", tone: 30 }
+                ],
+                chill: [
+                    { title: "Come Away With Me", artist: "Norah Jones", genre: "Pop", url: "", desc: "부드럽고 포근하게 귀가를 적시는 피아노 소리가 비 오는 한낮에 최고의 휴식을 선물합니다.", vibe: "Soothing", tone: 50 },
+                    { title: "Stay with Me", artist: "Miki Matsubara", genre: "J-Pop", url: "", desc: "레트로 시티팝 특유의 아련하면서도 그루비한 리듬이 빗방울과 어우러지는 무드.", vibe: "Vintage", tone: 60 },
+                    { title: "Seoul", artist: "RM (prod. HONNE)", genre: "K-Pop", url: "", desc: "회색빛 도시 위로 촉촉하게 내리는 빗방울을 닮은 트렌디하고도 쓸쓸한 칠 아웃 음악.", vibe: "Dreamy", tone: 55 }
+                ],
+                happy: [
+                    { title: "Raindrops Keep Fallin' on My Head", artist: "B.J. Thomas", genre: "Pop", url: "", desc: "우울한 비 오는 날조차 유쾌하고 발랄한 낭만 영화 속 한 장면으로 뒤바꿔주는 클래식.", vibe: "Playful", tone: 80 },
+                    { title: "Rain", artist: "SEKAI NO OWARI", genre: "J-Pop", url: "", desc: "비를 맞으면서도 앞으로 나아가고 싶게 하는 활기차고 동화 같은 희망의 사운드트랙.", vibe: "Hopeful", tone: 78 },
+                    { title: "Umbrella", artist: "Rihanna", genre: "Pop", url: "", desc: "비 오는 날의 위풍당당함을 세련된 힙합 비트 위에 녹여낸 최고의 시그니처 앤섬.", vibe: "Empowered", tone: 82 }
+                ]
+            },
+            cloudy: {
+                chill: [
+                    { title: "Location", artist: "Khalid", genre: "Pop", url: "", desc: "흐린 날의 회색빛 조도와 가장 잘 매칭되는 매혹적인 R&B 바이브와 로파이 사운드.", vibe: "Smooth", tone: 58 },
+                    { title: "Catalog (カタログ)", artist: "Aimyon", genre: "J-Pop", url: "", desc: "나른하고 빈티지한 느낌으로 차갑고 흐린 날 드라이브하며 듣기 좋은 보컬.", vibe: "Indie Chill", tone: 60 },
+                    { title: "Palette (feat. G-Dragon)", artist: "IU", genre: "K-Pop", url: "", desc: "지루하고 뿌연 일상 속, 나만의 진솔한 컬러를 찾아가듯 귓가에 속삭이는 이지리스닝 알앤비.", vibe: "Cozy", tone: 63 }
+                ],
+                melancholy: [
+                    { title: "Stay", artist: "Rihanna", genre: "Pop", url: "", desc: "무겁게 내려앉은 구름 아래 울려 퍼지는 호소력 짙은 감성의 피아노 미니멀 팝.", vibe: "Dark Chill", tone: 40 },
+                    { title: "First Love", artist: "Hikaru Utada", genre: "J-Pop", url: "", desc: "어둑어둑한 하늘을 뒤덮는 첫사랑의 쓸쓸함과 위대한 일본 음악 역사상 가장 강렬한 슬픔.", vibe: "Sorrowful", tone: 35 },
+                    { title: "Lonely", artist: "2NE1", genre: "K-Pop", url: "", desc: "어쿠스틱 기타 리프 위로 한 방울씩 똑똑 떨어지는 슬픈 음색이 흐린 날에 극대화됩니다.", vibe: "Nostalgic", tone: 45 }
+                ]
+            }
+        };
+
+        // Standard Default Playlists for moods/weathers not explicitly defined above (deep clone generator)
+        const getFallbackPlaylist = (weather, mood) => {
+            const result = [];
+            // Merge defaults based on mood
+            if (mood === 'happy' || mood === 'energetic') {
+                result.push({ title: "As It Was", artist: "Harry Styles", genre: "Pop", desc: "청량한 신스웨이브 비트와 상큼함이 터지는 완벽한 데일리 트랙.", vibe: "Cheerful", tone: 85 });
+                result.push({ title: "Night Dancer", artist: "imase", genre: "J-Pop", desc: "누구나 춤추고 싶게 만드는 리드미컬하고 세련된 시티 팝 그루브.", vibe: "Groovy", tone: 88 });
+                result.push({ title: "Super Shy", artist: "NewJeans", genre: "K-Pop", desc: "귀여운 저지 클럽 리듬 위에 통통 튀는 보컬이 오늘 에너지를 채워줍니다.", vibe: "Sprightly", tone: 92 });
+                result.push({ title: "Shape of You", artist: "Ed Sheeran", genre: "Pop", desc: "중독성 강한 마림바 리프와 세련된 루프 스테이션 비트의 아이콘.", vibe: "Danceable", tone: 87 });
+                result.push({ title: "Sparkle", artist: "RADWIMPS", genre: "J-Pop", desc: "우주적인 스케일의 청량감과 잊지 못할 멜로디의 벅차오르는 감동.", vibe: "Epic", tone: 80 });
+                result.push({ title: "Dynamite", artist: "BTS", genre: "K-Pop", desc: "글로벌 디스코 열풍의 주인공, 경쾌하고 활력 넘치는 축제의 오프너.", vibe: "Vibrant", tone: 95 });
+            } else if (mood === 'melancholy' || mood === 'stressed') {
+                result.push({ title: "Lose Control", artist: "Teddy Swims", genre: "Pop", desc: "깊은 가슴 밑바닥에서 뿜어 나오는 폭발적이고도 서글픈 소울풀 보이스.", vibe: "Emotional", tone: 30 });
+                result.push({ title: "Pretender", artist: "Official HIGE DANDAN", genre: "J-Pop", desc: "애절함과 폭발하는 가창력이 공존하는 록 밴드 감성의 대명사.", vibe: "Yearning", tone: 48 });
+                result.push({ title: "Love Wins All", artist: "IU", genre: "K-Pop", desc: "차가운 세상 속 마지막 사랑을 약속하는 가슴 먹먹한 대형 발라드 트랙.", vibe: "Dramatic", tone: 40 });
+                result.push({ title: "Fix You", artist: "Coldplay", genre: "Pop", desc: "상처받은 영혼을 따뜻하게 안아주고 일으켜 세우는 불후의 힐링 앤섬.", vibe: "Healing", tone: 50 });
+                result.push({ title: "Lemon", artist: "Kenshi Yonezu", genre: "J-Pop", desc: "상실을 안고 꿋꿋하게 하루를 이겨나가는 슬프지만 빛나는 현대의 명작.", vibe: "Sorrowful", tone: 44 });
+                result.push({ title: "To. X", artist: "Taeyeon", genre: "K-Pop", desc: "쓸쓸하고 시크한 어쿠스틱 사운드에 녹아든 차분한 이별의 감정 정리.", vibe: "Melancholic", tone: 52 });
+            } else { // chill / cozy
+                result.push({ title: "Sunrise", artist: "Norah Jones", genre: "Pop", desc: "편안한 재즈 감성으로 아침을 여는 기분 좋은 어쿠스틱 기타 피킹.", vibe: "Warm", tone: 65 });
+                result.push({ title: "Natsunoyoru (夏の夜)", artist: "Shishamo", genre: "J-Pop", desc: "여름밤 바람 한 조각 같은 소박하고 서정적인 인디 밴드 사운드.", vibe: "Peaceful", tone: 60 });
+                result.push({ title: "Love Lee", artist: "AKMU", genre: "K-Pop", desc: "기분 좋은 미소가 절로 피어오르는 어쿠스틱하고 통통 튀는 러블리한 넘버.", vibe: "Cozy", tone: 72 });
+                result.push({ title: "Thinking Out Loud", artist: "Ed Sheeran", genre: "Pop", desc: "은은하고 우아한 소울풍 발라드로 공간 전체를 따뜻하게 감싸는 아늑함.", vibe: "Romantic", tone: 68 });
+                result.push({ title: "Plastic Love", artist: "Mariya Takeuchi", genre: "J-Pop", desc: "어반 시티팝의 고전, 나른하게 어깨를 흔들게 하는 세련된 도회적 분위기.", vibe: "Sophisticated", tone: 70 });
+                result.push({ title: "Through the Night", artist: "IU", genre: "K-Pop", desc: "귓가에 따스하게 불러주는 자장가처럼 편안하고 감미로운 국보급 포크곡.", vibe: "Acoustic", tone: 58 });
+            }
+            return result;
+        };
+
+        // Application State
+        let currentPlaylist = [];
+        let currentTrackIndex = 0;
+        let isPlaying = false;
+        let isMuted = false;
+        let currentWeather = 'sunny';
+        let currentMood = 'happy';
+        let progressInterval = null;
+        let currentPlayProgress = 0; // seconds
+
+        // Call the Gemini API to get intelligent curated playlist + artwork prompt
+        async function fetchAICuratedPlaylist(weather, mood) {
+            const systemPrompt = `너는 세계 최고의 AI 음악 디렉터이자 음악 평론가야.
+사용자가 입력한 '오늘의 날씨'와 '사용자의 기분/감정'을 정확히 파악하여, 그날의 감성을 시적이고 위트 있게 적셔줄 특별한 음악 큐레이션을 제안해 줘.
+요청 사항:
+1. 추천 음악은 총 6곡이어야 해. (Pop 장르 2곡, J-Pop 장르 2곡, K-Pop 장르 2곡) 으로 장르 분포를 정확히 2:2:2로 맞출 것.
+2. 각 곡에 대해서 다음의 정보들을 포함한 JSON 구조로 응답해야 해:
+   - title (곡 제목)
+   - artist (가수명)
+   - genre ('Pop' 또는 'J-Pop' 또는 'K-Pop')
+   - desc (이 날씨와 무드에 이 곡이 어떻게 어울리는지에 대한 한글 설명. 약 2줄 분량으로 트렌디하고 감성적으로 작성할 것)
+   - vibe (곡의 주된 분위기, 한두 단어로 영어 표현 ex: "Dreamy", "Energetic", "Nostalgic")
+   - tone (곡의 템포 및 에너지 정도를 0에서 100 사이 숫자로 표현)
+3. 전체 플레이리스트를 아우르는 짧은 전체 감상 및 큐레이션 코멘터리 (aiCommentary)를 2~3줄의 한글 텍스트로 함께 포함해 줘.
+4. 이 플레이리스트의 분위기를 시각화하여 생성하기 위해, Imagen-4나 달리가 알아들을 수 있는 풍부한 영어 '이미지 생성 프롬프트'(artPrompt)를 함께 작성해 줘. (프롬프트는 디지털 아트, 추상화, 감성적 분위기여야 하며, 음악 기호나 날씨 요소를 세련되게 담아낸 영어 묘사일 것. 인물은 가급적 제외하거나 추상화할 것)
+
+반드시 다음 JSON 형식에 정확히 부합하는 유효한 JSON으로만 대답해 줘:
+{
+  "playlist": [
+    { "title": "곡제목", "artist": "가수", "genre": "장르", "desc": "어울리는 이유 설명", "vibe": "Vibe", "tone": 80 }
+  ],
+  "aiCommentary": "AI 평론가의 통합 코멘트",
+  "artPrompt": "Detailed English image generation prompt describing the mood and atmosphere of this playlist"
+}`;
+
+            const userQuery = `오늘 서울의 날씨는 '${weather}' 이고, 저의 현재 기분은 '${mood}'입니다. 이 상호작용적 상태에 딱 어울리는 완벽한 팝, 제이팝, 케이팝 칵테일 플레이리스트 6곡을 수확해 주세요.`;
+            const apiKey = ""; // Canvas will automatically inject at runtime if empty
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            playlist: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        title: { type: "STRING" },
+                                        artist: { type: "STRING" },
+                                        genre: { type: "STRING" },
+                                        desc: { type: "STRING" },
+                                        vibe: { type: "STRING" },
+                                        tone: { type: "NUMBER" }
+                                    },
+                                    required: ["title", "artist", "genre", "desc", "vibe", "tone"]
+                                }
+                            },
+                            aiCommentary: { type: "STRING" },
+                            artPrompt: { type: "STRING" }
+                        },
+                        required: ["playlist", "aiCommentary", "artPrompt"]
+                    }
+                },
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error("Gemini API 호출 실패");
+                }
+                
+                const data = await response.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                return JSON.parse(text);
+            } catch (error) {
+                console.warn("AI 큐레이팅 중 오류가 발생해 오프라인 폴백을 사용합니다:", error);
+                return null;
+            }
+        }
+
+        // Call Imagen to create a unique custom artwork for this session
+        async function fetchAICoverArt(artPrompt) {
+            const apiKey = ""; // Automatically injected by Canvas at runtime
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+            
+            const payload = {
+                instances: [
+                    { 
+                        prompt: `${artPrompt}, dreamlike digital illustration, smooth synthwave gradients, high resolution art, masterpiece, moody lighting` 
+                    }
+                ],
+                parameters: {
+                    sampleCount: 1,
+                    aspectRatio: "1:1",
+                    outputMimeType: "image/jpeg"
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error("Imagen API 호출 실패");
+                }
+
+                const result = await response.json();
+                if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                    return `data:image/jpeg;base64,${result.predictions[0].bytesBase64Encoded}`;
+                }
+            } catch (error) {
+                console.warn("Imagen 아트웍 생성 중 오류:", error);
+            }
+            return null;
+        }
+
+        // Initialize Weather and Mood buttons
+        function setWeather(weatherId) {
+            currentWeather = weatherId;
+            document.querySelectorAll('.weather-btn').forEach(btn => btn.classList.remove('glass-card-active', 'text-indigo-400', 'bg-indigo-500/10'));
+            
+            const selectedBtn = document.getElementById(`btn-weather-${weatherId}`);
+            if (selectedBtn) {
+                selectedBtn.classList.add('glass-card-active', 'text-indigo-400', 'bg-indigo-500/10');
+            }
+            
+            // Sync weather info in header
+            const headerWeather = document.getElementById('header-weather-info');
+            const weatherEmojis = { sunny: '☀️ 맑음', cloudy: '☁️ 흐림', rainy: '🌧️ 비 옴', windy: '🍃 바람', snowy: '❄️ 눈 옴' };
+            const tempRange = { sunny: '26°C', cloudy: '19°C', rainy: '17°C', windy: '15°C', snowy: '-2°C' };
+            headerWeather.innerHTML = `<i class="fa-solid fa-cloud-sun mr-1"></i>${weatherEmojis[weatherId] || '맑음'} ${tempRange[weatherId] || '20°C'}`;
+        }
+
+        function setMood(moodId) {
+            currentMood = moodId;
+            document.querySelectorAll('.mood-btn').forEach(btn => btn.classList.remove('glass-card-active', 'text-indigo-400', 'bg-indigo-500/10'));
+            
+            const selectedBtn = document.getElementById(`btn-mood-${moodId}`);
+            if (selectedBtn) {
+                selectedBtn.classList.add('glass-card-active', 'text-indigo-400', 'bg-indigo-500/10');
+            }
+        }
+
+        // Triggered when clicking "Generate AI Music Lineup"
+        async function curatePlaylist() {
+            const curateBtn = document.getElementById('curate-button');
+            const originalBtnHtml = curateBtn.innerHTML;
+            
+            // Set loading state
+            curateBtn.disabled = true;
+            curateBtn.innerHTML = `<i class="fa-solid fa-circle-notch animate-spin text-lg"></i> <span class="text-sm">AI 큐레이터가 감성을 파악하는 중...</span>`;
+            
+            // Set track container skeleton loader
+            const container = document.getElementById('tracks-container');
+            container.innerHTML = `
+                <div class="shimmer h-16 w-full rounded-2xl"></div>
+                <div class="shimmer h-16 w-full rounded-2xl"></div>
+                <div class="shimmer h-16 w-full rounded-2xl"></div>
+            `;
+            
+            document.getElementById('ai-commentary').innerText = "AI 기분 동기화 진행 중... 오늘의 하늘빛과 호르몬 지수를 기반으로 정성스러운 사운드 칵테일을 페어링하고 있습니다.";
+            
+            let playlistData = await fetchAICuratedPlaylist(currentWeather, currentMood);
+            
+            // Fallback to local DB if API fails or lacks key
+            if (!playlistData) {
+                console.log("No dynamic AI response. Utilizing local curated DB.");
+                const localMatch = musicDatabase[currentWeather]?.[currentMood];
+                const fallbackList = localMatch || getFallbackPlaylist(currentWeather, currentMood);
+                
+                playlistData = {
+                    playlist: fallbackList,
+                    aiCommentary: `오늘의 날씨(${translateWeather(currentWeather)})와 기분(${translateMood(currentMood)})을 위한 최고의 사운드트랙입니다. 장르 특유의 다채로움이 잔잔한 힐링을 선사할 것입니다.`,
+                    artPrompt: `A cozy living room with a window overlooking rain drops, with warm soft glowing light inside, vinyl record spinning, minimal vector art style.`
+                };
+            }
+
+            // Populate the track list in UI
+            currentPlaylist = playlistData.playlist;
+            document.getElementById('ai-commentary').innerText = playlistData.aiCommentary;
+            document.getElementById('playlist-subtitle').innerText = `${translateWeather(currentWeather)} 날씨 • ${translateMood(currentMood)} 감성 맞춤 라인업`;
+
+            // Setup genre stats counter
+            let popCount = 0, jpopCount = 0, kpopCount = 0;
+            currentPlaylist.forEach(s => {
+                if(s.genre.toLowerCase() === 'pop') popCount++;
+                else if(s.genre.toLowerCase() === 'j-pop' || s.genre.toLowerCase() === 'jpop') jpopCount++;
+                else if(s.genre.toLowerCase() === 'k-pop' || s.genre.toLowerCase() === 'kpop') kpopCount++;
+            });
+            document.getElementById('stat-pop').innerText = popCount;
+            document.getElementById('stat-jpop').innerText = jpopCount;
+            document.getElementById('stat-kpop').innerText = kpopCount;
+
+            renderTracks();
+            
+            // Generate customized Imagen artwork asynchronously
+            document.getElementById('cover-caption').innerText = "AI가 앨범 아트를 그리는 중...";
+            const imgEl = document.getElementById('current-album-art');
+            imgEl.classList.add('opacity-40');
+            
+            const artworkUrl = await fetchAICoverArt(playlistData.artPrompt);
+            if (artworkUrl) {
+                imgEl.src = artworkUrl;
+            } else {
+                // Generative visual fallback using placehold.co
+                imgEl.src = `https://placehold.co/400x400/2563eb/ffffff?text=${encodeURIComponent(currentWeather.toUpperCase() + ' + ' + currentMood.toUpperCase())}`;
+            }
+            imgEl.classList.remove('opacity-40');
+            document.getElementById('cover-caption').innerText = "음악과 날씨의 조화를 상상해 실시간 생성된 맞춤 아트웍";
+
+            // Auto-load first track of new playlist
+            loadTrack(0);
+
+            // Restore button
+            curateBtn.disabled = false;
+            curateBtn.innerHTML = originalBtnHtml;
+        }
+
+        function renderTracks() {
+            const container = document.getElementById('tracks-container');
+            container.innerHTML = '';
+
+            currentPlaylist.forEach((track, index) => {
+                const isSelected = index === currentTrackIndex;
+                const genreColorClasses = getGenreColor(track.genre);
+                
+                const trackRow = document.createElement('div');
+                trackRow.className = `flex flex-col md:flex-row md:items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-all gap-2 duration-300 ${isSelected ? 'glass-card-active border-indigo-500/30 bg-indigo-500/5' : 'bg-slate-900/40 hover:bg-slate-800/40 border border-slate-800/40'}`;
+                trackRow.setAttribute('onclick', `selectTrack(${index})`);
+
+                trackRow.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${isSelected ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-400'}">
+                            ${isSelected && isPlaying ? '<i class="fa-solid fa-volume-high animate-bounce text-xs"></i>' : index + 1}
+                        </div>
+                        <div class="flex flex-col min-w-0">
+                            <span class="font-bold text-sm text-white truncate flex items-center gap-1.5">
+                                ${track.title}
+                                <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${genreColorClasses}">
+                                    ${track.genre}
+                                </span>
+                            </span>
+                            <span class="text-xs text-slate-400 font-medium truncate mt-0.5">${track.artist}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between md:justify-end gap-3 md:max-w-xs">
+                        <p class="text-[11px] text-slate-500 italic font-light truncate md:max-w-[220px]">${track.desc}</p>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/60 border border-slate-800 text-slate-400">
+                                #${track.vibe}
+                            </span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(trackRow);
+            });
+        }
+
+        function getGenreColor(genre) {
+            const lowGenre = genre.toLowerCase();
+            if (lowGenre === 'pop') return 'bg-purple-500/20 text-purple-300 border border-purple-500/20';
+            if (lowGenre === 'j-pop' || lowGenre === 'jpop') return 'bg-pink-500/20 text-pink-300 border border-pink-500/20';
+            return 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/20'; // K-pop as default
+        }
+
+        // Track Interaction Controls
+        function selectTrack(index) {
+            loadTrack(index);
+            playTrack();
+        }
+
+        function loadTrack(index) {
+            if (currentPlaylist.length === 0) return;
+            currentTrackIndex = index;
+            
+            const track = currentPlaylist[index];
+            document.getElementById('player-track-title').innerText = track.title;
+            document.getElementById('player-track-artist').innerText = track.artist;
+            document.getElementById('player-track-desc').innerText = `"${track.desc}"`;
+            
+            const badge = document.getElementById('player-genre-badge');
+            badge.innerText = track.genre;
+            badge.className = `self-start px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${getGenreColor(track.genre)}`;
+            
+            // Reset Progress simulation
+            currentPlayProgress = 0;
+            updateProgressBar();
+            
+            // Highlight selected in list
+            renderTracks();
+        }
+
+        function togglePlay() {
+            if (currentPlaylist.length === 0) return;
+            if (isPlaying) {
+                pauseTrack();
+            } else {
+                playTrack();
+            }
+        }
+
+        function playTrack() {
+            isPlaying = true;
+            document.getElementById('play-btn-icon').className = 'fa-solid fa-pause text-lg';
+            document.getElementById('playing-visualizer-overlay').classList.remove('hidden');
+            
+            // Start Progress simulated counter
+            clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (currentPlayProgress < 195) { // typical song length 3m15s (195s)
+                    currentPlayProgress++;
+                    updateProgressBar();
+                } else {
+                    nextTrack(); // Autoplay next
+                }
+            }, 1000);
+
+            renderTracks();
+        }
+
+        function pauseTrack() {
+            isPlaying = false;
+            document.getElementById('play-btn-icon').className = 'fa-solid fa-play text-lg ml-0.5';
+            document.getElementById('playing-visualizer-overlay').classList.add('hidden');
+            clearInterval(progressInterval);
+            renderTracks();
+        }
+
+        function nextTrack() {
+            if (currentPlaylist.length === 0) return;
+            let nextIndex = currentTrackIndex + 1;
+            if (nextIndex >= currentPlaylist.length) nextIndex = 0;
+            loadTrack(nextIndex);
+            if (isPlaying) playTrack();
+        }
+
+        function prevTrack() {
+            if (currentPlaylist.length === 0) return;
+            let prevIndex = currentTrackIndex - 1;
+            if (prevIndex < 0) prevIndex = currentPlaylist.length - 1;
+            loadTrack(prevIndex);
+            if (isPlaying) playTrack();
+        }
+
+        function seekTrack(event) {
+            const progressBarContainer = event.currentTarget;
+            const clickPositionX = event.offsetX;
+            const totalWidth = progressBarContainer.clientWidth;
+            const clickedRatio = clickPositionX / totalWidth;
+            
+            currentPlayProgress = Math.floor(clickedRatio * 195);
+            updateProgressBar();
+        }
+
+        function updateProgressBar() {
+            const totalLength = 195; // 3:15
+            const progressPct = (currentPlayProgress / totalLength) * 100;
+            document.getElementById('player-progress').style.width = `${progressPct}%`;
+            
+            document.getElementById('player-time-current').innerText = formatTime(currentPlayProgress);
+            document.getElementById('player-time-total').innerText = formatTime(totalLength);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const muteBtn = document.getElementById('mute-btn');
+            if (isMuted) {
+                muteBtn.innerHTML = '<i class="fa-solid fa-volume-xmark text-sm"></i>';
+                muteBtn.classList.add('text-rose-400');
+            } else {
+                muteBtn.innerHTML = '<i class="fa-solid fa-volume-high text-sm"></i>';
+                muteBtn.classList.remove('text-rose-400');
+            }
+        }
+
+        // Helper: Convert seconds to mm:ss format
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        function translateWeather(weather) {
+            const dict = { sunny: '맑음', cloudy: '흐림', rainy: '비', windy: '바람', snowy: '눈' };
+            return dict[weather] || weather;
+        }
+
+        function translateMood(mood) {
+            const dict = { happy: '기쁨', chill: '휴식', melancholy: '우울', energetic: '에너지', cozy: '아늑함', stressed: '스트레스' };
+            return dict[mood] || mood;
+        }
+
+        // Pure Canvas Audio Wave Visualizer animation (fully responsive)
+        function initVisualizer() {
+            const canvas = document.getElementById('visualizer-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Adjust canvas size for high-dpi screens
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            let animationFrameId;
+            let offset = 0;
+
+            function draw() {
+                ctx.clearRect(0, 0, rect.width, rect.height);
+                
+                // Draw cool ambient wave
+                ctx.beginPath();
+                ctx.strokeStyle = isPlaying ? '#818cf8' : '#475569';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                
+                const points = 16;
+                const sliceWidth = rect.width / (points - 1);
+                
+                for (let i = 0; i < points; i++) {
+                    const x = i * sliceWidth;
+                    // Compute wave high dynamically matching simulated playtime / play state
+                    let amplitude = 2;
+                    if (isPlaying) {
+                        const dynamicFrequency = currentPlaylist[currentTrackIndex]?.tone ? currentPlaylist[currentTrackIndex].tone / 35 : 2;
+                        amplitude = Math.sin(i * 0.5 + offset) * (rect.height / 3.5) * Math.sin(offset * dynamicFrequency);
+                    }
+                    const y = (rect.height / 2) + amplitude;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                
+                ctx.stroke();
+                offset += isPlaying ? 0.08 : 0.01;
+                
+                animationFrameId = requestAnimationFrame(draw);
+            }
+            
+            draw();
+
+            // Resize handle
+            window.addEventListener('resize', () => {
+                const innerRect = canvas.getBoundingClientRect();
+                canvas.width = innerRect.width * dpr;
+                canvas.height = innerRect.height * dpr;
+                ctx.scale(dpr, dpr);
+            });
+        }
+
+        window.onload = function() {
+            // Set initial selectors
+            setWeather('sunny');
+            setMood('happy');
+            
+            // Build initial playlist
+            curatePlaylist();
+            
+            // Init waveform canvas animation
+            initVisualizer();
+        };
+    </script>
+</body>
+</html>
